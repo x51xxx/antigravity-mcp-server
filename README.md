@@ -45,22 +45,24 @@ claude mcp add antigravity -- npx -y @trishchuk/antigravity-mcp-server
 
 ## Tools
 
-| Tool                                 | Description                                                                                                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ask-antigravity`                    | Run a prompt through `agy` in print mode. Supports model + `effort`, `mode`, session resume, `--add-dir`, `--sandbox`, `--dangerously-skip-permissions`, dry-run.                     |
-| `plan-antigravity`                   | Generate a structured implementation plan (JSON or markdown) without mutating anything.                                                                                               |
-| `review-changes`                     | Collect a git diff (working tree / vs base branch / specific commit) and run a structured code review.                                                                                |
-| `brainstorm`                         | Structured ideation (divergent, convergent, SCAMPER, design-thinking, lateral).                                                                                                       |
-| `digest-antigravity`                 | Ingest many files/directories and answer a focused question using Antigravity's large model context. Credential files (`.env`, keys…) are withheld.                                   |
-| `batch-antigravity`                  | Run multiple atomic tasks sequentially or in parallel (priority order, stop-on-error, concurrency cap).                                                                               |
-| `bg-antigravity`                     | Detached background tasks: start / status / tail / stop / remove / list. State persists in `~/.agy-mcp/bg/` across server restarts.                                                   |
-| `delegate-antigravity`               | Long multi-step tasks: runs detached in its own git worktree, on the Orchestrator model by default; live `status`, follow-up `continue` turns, `result` with the agent report + diff. |
-| `list-sessions`                      | List / delete / clear conversation sessions.                                                                                                                                          |
-| `list-models`                        | Available models (`agy models`) grouped by family, with the `effort` levels each accepts and what it is for.                                                                          |
-| `health`                             | Diagnose CLI installation, authentication, models, and session state.                                                                                                                 |
-| `ping`, `Help`, `version`, `metrics` | Utilities.                                                                                                                                                                            |
+| Tool                                 | Description                                                                                                                                                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ask-antigravity`                    | Run a prompt through `agy` in print mode (or as a detached background task with `background: true`). Supports model + `effort`, `mode`, session resume, `--add-dir`, `--sandbox`, `--dangerously-skip-permissions`, dry-run. |
+| `plan-antigravity`                   | Generate a structured implementation plan (JSON or markdown) without mutating anything.                                                                                                                                      |
+| `review-changes`                     | Collect a git diff (working tree / vs base branch / specific commit) and run a structured code review.                                                                                                                       |
+| `brainstorm`                         | Structured ideation (divergent, convergent, SCAMPER, design-thinking, lateral).                                                                                                                                              |
+| `digest-antigravity`                 | Ingest many files/directories and answer a focused question using Antigravity's large model context. Credential files (`.env`, keys…) are withheld.                                                                          |
+| `batch-antigravity`                  | Run multiple atomic tasks sequentially or in parallel (priority order, stop-on-error, concurrency cap).                                                                                                                      |
+| `bg-antigravity`                     | Detached background tasks: start / status / tail / stop / remove / list. State persists in `~/.agy-mcp/bg/` across server restarts.                                                                                          |
+| `delegate-antigravity`               | Long multi-step tasks: runs detached in its own git worktree, on the Orchestrator model by default; live `status`, follow-up `continue` turns, `result` with the agent report + diff.                                        |
+| `list-sessions`                      | List / delete / clear conversation sessions.                                                                                                                                                                                 |
+| `list-models`                        | Available models (`agy models`) grouped by family, with the `effort` levels each accepts and what it is for.                                                                                                                 |
+| `health`                             | Diagnose CLI installation, authentication, models, and session state.                                                                                                                                                        |
+| `ping`, `Help`, `version`, `metrics` | Utilities.                                                                                                                                                                                                                   |
 
 Background, batch and delegate tools default to `--dangerously-skip-permissions` because print mode cannot answer interactive permission prompts; pass `skipPermissions: false` to opt out. An explicit `mode` turns that default off (the mode is the permission policy), and `mode: "plan"` with `skipPermissions: true` is rejected.
+
+`ask-antigravity` stays foreground and requires an explicit `skipPermissions` by default (backward compatible); `background: true` follows the background tools' permission default instead. Set `AGY_MCP_DEFAULT_BACKGROUND=true` to make it start detached and return a `taskId`, and/or `AGY_MCP_DEFAULT_SKIP_PERMISSIONS=true` to make it pass `--dangerously-skip-permissions` by default. Explicit tool arguments still win, and an explicit `mode` turns the skip-permissions default off.
 
 ## Models
 
@@ -125,6 +127,8 @@ Session storage is in-memory (lost on server restart). Configure with:
 - `AGY_SESSION_TTL_MS` — session TTL (default 24h)
 - `AGY_MAX_SESSIONS` — max stored sessions (default 50)
 - `AGY_MCP_CWD` — default working directory for `agy` runs. Resolution order: `workingDir` → `AGY_MCP_CWD` → the project root of an `@path` in your prompt (`ask`, `digest`, `delegate`) → the server's launch directory
+- `AGY_MCP_DEFAULT_BACKGROUND` — `ask-antigravity` starts a detached background task by default (`true`/`false`, default `false`)
+- `AGY_MCP_DEFAULT_SKIP_PERMISSIONS` — `ask-antigravity` passes `--dangerously-skip-permissions` by default when no `mode` is given (`true`/`false`, default `false`)
 
 ## Safety
 
