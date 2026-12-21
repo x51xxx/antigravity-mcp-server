@@ -97,3 +97,32 @@ test("background mode rejects mode plan + skipPermissions before spawning", asyn
   assert.equal(r.isError, true);
   assert.match(r.text, /mode "plan" cannot be combined/);
 });
+
+test("background dryRun with mode plan omits --dangerously-skip-permissions", async () => {
+  const out = (await askAgyTool.execute({
+    prompt: "hi",
+    mode: "plan",
+    workingDir: process.cwd(),
+    background: true,
+    dryRun: true,
+  })) as string;
+  assert.match(out, /stream-json/);
+  assert.doesNotMatch(out, /--dangerously-skip-permissions/);
+});
+
+test("AGY_MCP_DEFAULT_BACKGROUND makes dryRun preview a background argv", async () => {
+  const saved = process.env.AGY_MCP_DEFAULT_BACKGROUND;
+  process.env.AGY_MCP_DEFAULT_BACKGROUND = "true";
+  try {
+    const out = (await askAgyTool.execute({
+      prompt: "hi",
+      workingDir: process.cwd(),
+      dryRun: true,
+    })) as string;
+    assert.match(out, /stream-json/);
+    assert.match(out, /--dangerously-skip-permissions/);
+  } finally {
+    if (saved === undefined) delete process.env.AGY_MCP_DEFAULT_BACKGROUND;
+    else process.env.AGY_MCP_DEFAULT_BACKGROUND = saved;
+  }
+});

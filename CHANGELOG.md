@@ -20,7 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A background `ask-antigravity` call records its task ID on the session and
   the next turn picks the conversation ID up from the task metadata, so
   session continuity works even though the detached process writes the
-  conversation ID after the tool call returns.
+  conversation ID after the tool call returns. If that task is still running,
+  the follow-up is rejected with a status hint instead of silently starting a
+  new conversation.
+- `dryRun` with `background` (or `AGY_MCP_DEFAULT_BACKGROUND=true`) previews
+  the argv a background run would spawn, including `--output-format
+stream-json` and the background permission default.
+- Unrecognized values for the `AGY_MCP_DEFAULT_*` flags now log a warning.
 
 ## [0.3.0] - 2026-11-14
 

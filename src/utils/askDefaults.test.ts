@@ -5,6 +5,7 @@ import {
   envAskSkipPermissions,
   resolveAskSkipPermissions,
 } from "./askDefaults.js";
+import { Logger } from "./logger.js";
 
 const KEYS = [
   "AGY_MCP_DEFAULT_BACKGROUND",
@@ -82,4 +83,22 @@ test("explicit skipPermissions wins, mode disables the env default", () => {
     assert.equal(resolveAskSkipPermissions(false), false);
     assert.equal(resolveAskSkipPermissions(true, "auto"), true);
   });
+});
+
+test("unrecognized env values warn instead of silently falling back", () => {
+  const original = Logger.warn;
+  const warnings: string[] = [];
+  Logger.warn = (message: string) => {
+    warnings.push(message);
+  };
+  try {
+    withEnv({ AGY_MCP_DEFAULT_BACKGROUND: "ture" }, () => {
+      assert.equal(defaultAskBackground(), false);
+    });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /AGY_MCP_DEFAULT_BACKGROUND/);
+    assert.match(warnings[0], /ture/);
+  } finally {
+    Logger.warn = original;
+  }
 });

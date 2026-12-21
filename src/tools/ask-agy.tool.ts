@@ -5,7 +5,7 @@ import {
   formatAgyResponseForMCP,
   ResponseMode,
 } from "../utils/outputParser.js";
-import { MODELS, ERROR_MESSAGES } from "../constants.js";
+import { CLI, MODELS, ERROR_MESSAGES } from "../constants.js";
 import { createAgyError, formatErrorForUser } from "../utils/errorTypes.js";
 import {
   getOrCreateSession,
@@ -21,6 +21,10 @@ import {
   defaultAskBackground,
   resolveAskSkipPermissions,
 } from "../utils/askDefaults.js";
+import {
+  AgyCommandBuilder,
+  defaultSkipPermissions,
+} from "../utils/agyCommandBuilder.js";
 import { effortSchema, modeSchema } from "./sharedSchemas.js";
 
 const askAgyArgsSchema = z.object({
@@ -194,16 +198,53 @@ export const askAgyTool: UnifiedTool = {
       // Pick it up now so this turn resumes the same conversation.
       const pendingTaskId = session?.pendingBgTaskId;
       if (pendingTaskId && !conversationId) {
-        const pendingConversationId = getBgTask(pendingTaskId)?.conversationId;
-        if (pendingConversationId) {
-          conversationId = pendingConversationId;
-          setConversationId(activeSessionId!, pendingConversationId);
+        const pending = getBgTask(pendingTaskId);
+        if (pending?.state === "running") {
+          // Reconciling a running task does not lift its conversation ID yet,
+          // and resuming the same native conversation while the detached run
+          // is still writing to it would fork the session. Make the caller
+          // wait instead of silently starting a fresh conversation.
+          return toolError(
+            `⏳ Previous background task ${pendingTaskId} is still running; poll with bg-antigravity action=status taskId=${pendingTaskId} before continuing this session.`,
+          );
+        }
+        if (pending?.conversationId) {
+          conversationId = pending.conversationId;
+          setConversationId(activeSessionId!, pending.conversationId);
+          saveSession({ sessionId: activeSessionId!, pendingBgTaskId: "" });
+        } else {
+          // The task is gone (or failed before writing an ID): stop blocking
+          // on it so the session can continue with a fresh conversation.
           saveSession({ sessionId: activeSessionId!, pendingBgTaskId: "" });
         }
       }
 
-      if (useBackground && !dryRun) {
+      if (useBackground) {
         try {
+          if (dryRun) {
+            // Preview the argv a background run would actually spawn: the
+            // background permission default applies and stdout is stream-json.
+            const builder = new AgyCommandBuilder();
+            const { args, tempFiles } = await builder.build(prompt as string, {
+              model: model as string,
+              effort: effort as string | undefined,
+              mode: mode as string | undefined,
+              skipPermissions:
+                resolvedSkipPermissions ??
+                defaultSkipPermissions(mode as string | undefined),
+              sandbox: Boolean(sandbox),
+              cd: cd as string,
+              workingDir: resolvedWorkingDir,
+              addDirs: addDirs as string[] | undefined,
+              conversationId,
+              continueLatest: Boolean(continueLatest),
+              timeoutMs: timeout as number | undefined,
+              outputFormat: "stream-json",
+            });
+            for (const tf of tempFiles) AgyCommandBuilder.cleanupTempFile(tf);
+            return JSON.stringify([CLI.COMMANDS.AGY, ...args]);
+          }
+
           const meta = await startBgTask(prompt as string, {
             model: model as string,
             effort: effort as string | undefined,
@@ -220,19 +261,16 @@ export const askAgyTool: UnifiedTool = {
             label: activeSessionId,
           });
           if (activeSessionId) {
-            if (meta.conversationId) {
-              setConversationId(activeSessionId, meta.conversationId);
-            }
             saveSession({
               sessionId: activeSessionId,
               lastPrompt: prompt as string,
               lastResponse: "",
               model: model as string,
               workingDir: resolvedWorkingDir,
-              // The detached process usually returns before the CLI has
-              // written its conversation ID; the next turn looks it up from
-              // this task's metadata instead of starting a fresh chat.
-              pendingBgTaskId: meta.conversationId ? "" : meta.taskId,
+              // startBgTask returns before the CLI has written its
+              // conversation ID; the next turn looks it up from this task's
+              // metadata instead of starting a fresh chat.
+              pendingBgTaskId: meta.taskId,
             });
           }
           if (responseMode === "full") {

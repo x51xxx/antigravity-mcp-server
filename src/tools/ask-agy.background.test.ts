@@ -24,6 +24,7 @@ writeFileSync(
   fakeAgy,
   `#!/bin/sh
 printf '%s\\n' "$@" > "${argvFile}"
+case "$*" in *slow*) sleep 10 ;; esac
 echo '{"event":"init","conversation_id":"22222222-3333-4444-5555-666666666666"}'
 echo '{"event":"result","result":{"conversation_id":"22222222-3333-4444-5555-666666666666","status":"SUCCESS","response":"BG OK"}}'
 `,
@@ -33,7 +34,7 @@ const oldPath = process.env.PATH;
 process.env.PATH = `${bin}:${oldPath ?? ""}`;
 
 const { askAgyTool } = await import("./ask-agy.tool.js");
-const { getBgTask } = await import("../utils/bgTaskManager.js");
+const { getBgTask, stopBgTask } = await import("../utils/bgTaskManager.js");
 const { getOrCreateSession, getSession, clearAllSessions } =
   await import("../utils/sessionStorage.js");
 
@@ -115,6 +116,62 @@ test(
       await waitForConversation(taskId);
       const argv = readFileSync(argvFile, "utf8");
       assert.doesNotMatch(argv, /--dangerously-skip-permissions/);
+    } finally {
+      clearAllSessions();
+    }
+  },
+);
+
+test(
+  "a follow-up ask while the background task is running reports it instead of forking the session",
+  { skip: process.platform === "win32" },
+  async () => {
+    clearAllSessions();
+    getOrCreateSession(work, "mid-run");
+    try {
+      const started = (await askAgyTool.execute({
+        prompt: "slow",
+        sessionId: "mid-run",
+        workingDir: work,
+        background: true,
+        responseMode: "full",
+      })) as any;
+      const taskId = started.structuredContent.task.taskId;
+      assert.equal(getSession("mid-run")?.pendingBgTaskId, taskId);
+
+      const blocked = (await askAgyTool.execute({
+        prompt: "next",
+        sessionId: "mid-run",
+        workingDir: work,
+      })) as any;
+      assert.equal(blocked.isError, true);
+      assert.match(blocked.text, /still running/);
+      assert.match(blocked.text, new RegExp(taskId));
+      // Must not clear or replace the pending task while it still runs.
+      assert.equal(getSession("mid-run")?.pendingBgTaskId, taskId);
+    } finally {
+      const pending = getSession("mid-run")?.pendingBgTaskId;
+      if (pending) stopBgTask(pending, "SIGKILL");
+      clearAllSessions();
+    }
+  },
+);
+
+test(
+  "background dryRun previews the argv a background run would spawn",
+  { skip: process.platform === "win32" },
+  async () => {
+    clearAllSessions();
+    try {
+      const out = (await askAgyTool.execute({
+        prompt: "hi",
+        workingDir: work,
+        background: true,
+        dryRun: true,
+      })) as string;
+      assert.match(out, /--output-format/);
+      assert.match(out, /stream-json/);
+      assert.match(out, /--dangerously-skip-permissions/);
     } finally {
       clearAllSessions();
     }

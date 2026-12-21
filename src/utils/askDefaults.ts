@@ -4,12 +4,17 @@
  * these environment variables in the MCP server configuration.
  */
 
+import { Logger } from "./logger.js";
+
 function parseEnvFlag(name: string): boolean | undefined {
   const raw = process.env[name];
   if (raw === undefined) return undefined;
   const value = raw.trim().toLowerCase();
   if (["1", "true", "yes", "on"].includes(value)) return true;
   if (["0", "false", "no", "off"].includes(value)) return false;
+  Logger.warn(
+    `Ignoring unrecognized value "${raw.trim()}" for ${name} (expected true/false/1/0/yes/no/on)`,
+  );
   return undefined;
 }
 
