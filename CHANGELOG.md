@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `ask-antigravity` now accepts `background: true` to start the task through
+  the existing detached background-task manager and return a `taskId`
+  immediately, avoiding MCP client tool-call timeouts on long runs. The
+  default remains foreground for backward compatibility.
+- `AGY_MCP_DEFAULT_BACKGROUND` and `AGY_MCP_DEFAULT_SKIP_PERMISSIONS` let an
+  operator set server-side defaults for `ask-antigravity` from the MCP client
+  configuration. Explicit tool arguments still win, and an explicit `mode`
+  turns the skip-permissions default off.
+- A background `ask-antigravity` call records its task ID on the session and
+  the next turn picks the conversation ID up from the task metadata, so
+  session continuity works even though the detached process writes the
+  conversation ID after the tool call returns.
+
 ## [0.3.0] - 2026-11-14
 
 Support for Antigravity CLI **v1.5.9**.

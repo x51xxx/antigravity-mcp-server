@@ -26,6 +26,12 @@ export interface SessionData {
   lastResponse: string;
   model?: string;
   workingDir?: string;
+  /**
+   * Background ask task whose native conversation ID has not been recorded
+   * yet. The task writes it asynchronously, so the next turn reads it back
+   * from the task metadata before resuming.
+   */
+  pendingBgTaskId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -101,6 +107,7 @@ export function saveSession(
     lastResponse: data.lastResponse ?? existing?.lastResponse ?? "",
     model: data.model || existing?.model,
     workingDir: data.workingDir || existing?.workingDir,
+    pendingBgTaskId: data.pendingBgTaskId ?? existing?.pendingBgTaskId,
     createdAt: existing?.createdAt || now,
     updatedAt: now,
   };
